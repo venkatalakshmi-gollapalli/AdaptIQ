@@ -1,0 +1,70 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Dashboard | AdaptIQ</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+    <nav class="navbar">
+        <div class="logo">Adapt<span>IQ</span></div>
+        <div class="nav-links">
+            <a href="index.html">Home</a>
+            <a href="#topics">My Learning</a><a href="progress.html">Progress</a><a href="learning-path.html">Learning Path</a>
+        </div>
+    </nav>
+
+    <main class="dashboard">
+
+        <section class="dashboard-welcome">
+            <p class="tagline">YOUR PERSONAL LEARNING SPACE</p>
+            <h1>Welcome, Learner! 👋</h1>
+            <p>
+                Your learning journey is unique.
+                Let's discover what you know and what you can improve.
+            </p>
+        </section>
+
+        <section class="stats-container">
+            <div class="stat-card">
+                <h3>Courses</h3>
+                <h2 id="available-course-count">10</h2>
+                <p>Courses available</p>
+            </div>
+
+            <div class="stat-card">
+                <h3>Questions</h3>
+                <h2 id="available-question-count">120</h2>
+                <p>Available for practice</p>
+            </div>
+
+            <div class="stat-card">
+                <h3>Learning Mode</h3>
+                <h2 id="ai-mode-label">AI</h2>
+                <p>Adaptive assessment</p>
+            </div>
+        </section>
+
+        <section class="topics-section" id="topics">
+            <h2>Explore Courses and Topics</h2>
+            <p class="section-description">
+                Choose a course, select a topic, and start your personalized assessment.
+            </p>
+
+            <div class="topics-container" id="topics-container">
+                <p>Loading available topics…</p>
+            </div>
+        </section>
+
+    </main>
+
+    <footer>
+        <p>AdaptIQ © 2026 | Learn at Your Own Pace</p>
+    </footer>
+
+    <script src="/static/js/script.js"></script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Diagnostic Assessment | AdaptIQ</title><link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<nav class="navbar"><div class="logo">Adapt<span>IQ</span></div><div class="nav-links"><a href="dashboard.html">Dashboard</a><a href="index.html">Home</a></div></nav>
+<main class="assessment-container">
+  <div class="assessment-header"><p class="tagline">INTELLIGENT DIAGNOSTIC ASSESSMENT</p><h1>Let's Understand How You Learn</h1><p>Answer carefully. AdaptIQ will use your responses to understand your knowledge.</p></div>
+  <div class="assessment-card">
+    <div class="question-info"><span id="topic-name">Python Fundamentals</span><span id="question-number">Loading questions…</span></div>
+    <div class="progress"><div class="progress-fill" id="progress-fill"></div></div>
+    <p class="question-type" id="question-type"></p>
+    <h2 id="question-text">Loading your questions…</h2>
+    <pre class="code-question" id="code-question" style="display:none"></pre>
+    <p class="option-label" id="option-label">Choose your answer:</p>
+    <div class="answer-options" id="answer-options"></div>
+    <textarea id="descriptive-answer" placeholder="Write your answer in your own words…" rows="6" style="display:none;width:100%;padding:14px;border-radius:9px;background:#202b46;color:white;border:1px solid #394466"></textarea>
+    <div id="feedback" aria-live="polite"></div>
+    <div class="assessment-actions">
+      <button class="main-btn" id="submit-btn" onclick="submitAnswer()">Submit Answer →</button>
+      <button class="main-btn" id="next-question-btn" onclick="nextQuestion()" style="display:none">Next Question →</button>
+      <button class="main-btn" id="analysis-btn" onclick="finishAssessment()" style="display:none">View Learning Analysis →</button>
+    </div>
+  </div>
+</main>
+<script src="/static/js/script.js"></script>
+</body></html>

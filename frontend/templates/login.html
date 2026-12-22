@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign in | AdaptIQ</title><link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="auth-page">
+  <nav class="navbar"><a class="logo" href="/">Adapt<span>IQ</span></a><div class="nav-links"><a href="/">Home</a></div></nav>
+  <main class="auth-wrap">
+    <section class="auth-card">
+      <div class="auth-mark">🧠</div>
+      <p class="tagline">YOUR PERSONALIZED LEARNING SPACE</p>
+      <h1 id="auth-title">Welcome back</h1>
+      <p class="auth-subtitle" id="auth-subtitle">Sign in to continue learning with AdaptIQ.</p>
+      <div class="auth-tabs"><button type="button" class="auth-tab active" id="show-login">Login</button><button type="button" class="auth-tab" id="show-register">Create account</button></div>
+      <form id="login-form" class="auth-form">
+        <label for="login-email">Email address</label><input id="login-email" type="email" placeholder="you@example.com" autocomplete="email" required>
+        <label for="login-password">Password</label><input id="login-password" type="password" placeholder="Enter your password" autocomplete="current-password" required>
+        <button class="main-btn auth-submit" type="submit">Login →</button>
+      </form>
+      <form id="register-form" class="auth-form" hidden>
+        <label for="register-name">Full name</label><input id="register-name" type="text" placeholder="Your name" maxlength="80" autocomplete="name" required>
+        <label for="register-email">Email address</label><input id="register-email" type="email" placeholder="you@example.com" autocomplete="email" required>
+        <label for="register-password">Password</label><input id="register-password" type="password" placeholder="At least 8 characters" minlength="8" autocomplete="new-password" required>
+        <button class="main-btn auth-submit" type="submit">Create account →</button>
+      </form>
+      <p id="auth-message" class="auth-message" role="status"></p>
+      <p class="auth-note">Your account keeps your learning progress associated with your login.</p>
+    </section>
+  </main>
+  <script src="/static/js/script.js"></script>
+</body></html>
