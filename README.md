@@ -41,7 +41,7 @@ AdaptIQ_AI_Project/
 
    ```bash
    python -m venv .venv
-   .venv\Scripts\activate
+   .\.venv\Scripts\Activate.ps1
    pip install -r backend/requirements.txt
    ```
 
@@ -106,3 +106,4 @@ The dashboard includes 10 courses: Python Programming, Java Programming, C Progr
 
 ## Logout confirmation
 The dashboard and other signed-in pages ask for confirmation before sending the logout request. Choosing Cancel keeps the current session active.
+
