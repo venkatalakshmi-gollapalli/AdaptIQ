@@ -182,106 +182,341 @@ def evaluate():
         )
     return jsonify(result)
 
+
 @app.post("/api/analyze")
 @login_required
 def analyze():
-    data = request.get_json(silent=True) or {}
-    topic = str(data.get("topic", "")).strip()
-    responses = data.get("responses", [])
-    student_name = str(session.get("full_name", "Learner")).strip()[:80] or "Learner"
-    if not topic or not isinstance(responses, list) or len(responses) == 0:
-        return jsonify({"error": "topic and assessment responses are required."}), 400
+    try:
+        data = request.get_json(silent=True) or {}
 
-    detailed = []
-    mcq_total = mcq_correct = 0
-    points = []
-    weak = {}
-    for item in responses:
-        qid = item.get("question_id")
-        answer = str(item.get("answer", "")).strip()
-        if not qid:
-            continue
-        with get_db_connection() as connection:
-            q = connection.execute("SELECT * FROM questions WHERE id=?", (qid,)).fetchone()
-        if not q:
-            continue
-        if q["question_type"] == "MCQ":
-            mcq_total += 1
-            is_correct = answer.upper() == (q["correct_answer"] or "").upper()
-            mcq_correct += int(is_correct)
-            result = {
-                "score": 100 if is_correct else 0,
-                "is_correct": is_correct,
-                "feedback": "Correct!" if is_correct else "Review this idea and try again.",
-                "missing_points": [] if is_correct else [q["misconception_tag"] or q["concept_tag"] or "Review concept"],
-                "improvement_tip": q["sample_answer"] or "",
-                "evaluation_mode": "rule-based",
-            }
-        else:
-            result = evaluate_descriptive(q["question"], q["sample_answer"] or "", answer, q["topic"])
-        concept = q["concept_tag"] or q["topic"]
-        points.append(result["score"])
-        if concept not in weak:
-            weak[concept] = {"scores": [], "topic": q["topic"], "misconceptions": []}
-        weak[concept]["scores"].append(result["score"])
-        if not result["is_correct"] and q["misconception_tag"]:
-            weak[concept]["misconceptions"].append(q["misconception_tag"])
-        detailed.append({
-            "question_id": q["id"], "question": q["question"],
-            "question_type": q["question_type"], "answer": answer,
-            "concept_tag": concept, **result
-        })
+        topic = str(data.get("topic", "")).strip()
+        responses = data.get("responses", [])
 
-    if not detailed:
-        return jsonify({"error": "No valid assessment answers were received."}), 400
-    # Equal contribution per question; MCQs and descriptive responses both count.
-    overall_score = round(sum(points) / len(points))
-    mcq_score = round((mcq_correct / mcq_total) * 100) if mcq_total else 0
-    concept_results = []
-    for concept, info in weak.items():
-        pct = round(sum(info["scores"]) / len(info["scores"]))
-        concept_results.append({
-            "concept": concept, "percentage": pct,
-            "topic": info["topic"],
-            "misconceptions": list(dict.fromkeys(info["misconceptions"])),
-        })
-    concept_results.sort(key=lambda x: x["percentage"])
-    weak_concepts = [x["concept"] for x in concept_results if x["percentage"] < 70]
-    if overall_score >= 80:
-        status, message = "Strong", "You have a good understanding of the assessed concepts."
-    elif overall_score >= 50:
-        status, message = "Developing", "You are making progress. Practise the concepts with lower scores."
-    else:
-        status, message = "Needs Support", "Review the fundamentals and use the recommended practice plan."
-
-    with get_db_connection() as connection:
-        cur = connection.execute(
-            "INSERT INTO assessment_attempts(student_name, user_id, topic, score, total_questions) VALUES(?,?,?,?,?)",
-            (student_name, session.get("user_id"), topic, overall_score, len(detailed))
+        student_name = (
+            str(session.get("full_name", "Learner")).strip()[:80]
+            or "Learner"
         )
-        attempt_id = cur.lastrowid
-        for item in detailed:
-            connection.execute(
-                """INSERT INTO assessment_responses
-                   (attempt_id, question_id, answer, is_correct, awarded_score, feedback)
-                   VALUES(?,?,?,?,?,?)""",
-                (attempt_id, item["question_id"], item["answer"],
-                 None if item["question_type"] == "Descriptive" else int(item["is_correct"]),
-                 item["score"], item["feedback"])
+        user_id = session.get("user_id")
+
+        if not topic:
+            return jsonify({"error": "Please provide a topic."}), 400
+
+        if not isinstance(responses, list) or not responses:
+            return jsonify({"error": "Assessment responses are missing."}), 400
+
+        detailed = []
+        points = []
+        mcq_total = 0
+        mcq_correct = 0
+        weak = {}
+
+        # Evaluate every submitted answer using the database.
+        with get_db_connection() as connection:
+
+            for item in responses:
+
+                if not isinstance(item, dict):
+                    continue
+
+                question_id = item.get("question_id")
+                answer = str(item.get("answer", "")).strip()
+
+                if not question_id:
+                    continue
+
+                question = connection.execute(
+                    "SELECT * FROM questions WHERE id = ?",
+                    (question_id,)
+                ).fetchone()
+
+                if not question:
+                    continue
+
+                question_type = question["question_type"] or "MCQ"
+
+                if question_type == "MCQ":
+
+                    mcq_total += 1
+
+                    correct = (
+                        answer.upper()
+                        == (question["correct_answer"] or "").upper()
+                    )
+
+                    mcq_correct += int(correct)
+
+                    result = {
+                        "score": 100 if correct else 0,
+                        "is_correct": correct,
+                        "feedback": (
+                            "Correct! Well done."
+                            if correct
+                            else "Review this concept and try again."
+                        ),
+                        "missing_points": (
+                            []
+                            if correct
+                            else [
+                                question["misconception_tag"]
+                                or question["concept_tag"]
+                                or "Review this concept"
+                            ]
+                        ),
+                        "improvement_tip": (
+                            question["sample_answer"] or
+                            "Review the concept and practise again."
+                        ),
+                        "evaluation_mode": "rule-based"
+                    }
+
+                else:
+
+                    result = evaluate_descriptive(
+                        question["question"],
+                        question["sample_answer"] or "",
+                        answer,
+                        question["topic"]
+                    )
+
+                score = max(
+                    0,
+                    min(100, int(result.get("score", 0)))
+                )
+
+                is_correct = bool(
+                    result.get("is_correct", score >= 60)
+                )
+
+                feedback = str(
+                    result.get("feedback", "Answer evaluated.")
+                )
+
+                concept = (
+                    question["concept_tag"]
+                    or question["topic"]
+                )
+
+                points.append(score)
+
+                if concept not in weak:
+                    weak[concept] = {
+                        "scores": [],
+                        "topic": question["topic"],
+                        "misconceptions": []
+                    }
+
+                weak[concept]["scores"].append(score)
+
+                if not is_correct and question["misconception_tag"]:
+                    weak[concept]["misconceptions"].append(
+                        question["misconception_tag"]
+                    )
+
+                detailed.append({
+                    "question_id": question["id"],
+                    "question": question["question"],
+                    "question_type": question_type,
+                    "answer": answer,
+                    "concept_tag": concept,
+                    "score": score,
+                    "is_correct": is_correct,
+                    "feedback": feedback,
+                    "missing_points": result.get("missing_points", []),
+                    "improvement_tip": result.get("improvement_tip", ""),
+                    "evaluation_mode": result.get(
+                        "evaluation_mode", "offline"
+                    )
+                })
+
+            if not detailed:
+                return jsonify({
+                    "error": "No valid assessment answers were received."
+                }), 400
+
+            overall_score = round(sum(points) / len(points))
+
+            mcq_score = (
+                round((mcq_correct / mcq_total) * 100)
+                if mcq_total else 0
             )
-            connection.execute(
-                "INSERT INTO responses(student_name, question_id, selected_answer, is_correct) VALUES(?,?,?,?)",
-                (student_name, item["question_id"], item["answer"],
-                 None if item["question_type"] == "Descriptive" else int(item["is_correct"]))
+
+            concept_results = []
+
+            for concept, info in weak.items():
+
+                percentage = round(
+                    sum(info["scores"]) / len(info["scores"])
+                )
+
+                concept_results.append({
+                    "concept": concept,
+                    "percentage": percentage,
+                    "topic": info["topic"],
+                    "misconceptions": list(
+                        dict.fromkeys(info["misconceptions"])
+                    )
+                })
+
+            concept_results.sort(
+                key=lambda item: item["percentage"]
             )
-    recommendation = create_learning_recommendation(topic, weak_concepts or [topic], overall_score)
-    return jsonify({
-        "attempt_id": attempt_id, "topic": topic, "score": overall_score,
-        "mcq_score": mcq_score, "status": status, "message": message,
-        "concept_results": concept_results, "weak_concepts": weak_concepts,
-        "details": detailed, "recommendation": recommendation,
-        "ai_enabled": ai_enabled(),
-    })
+
+            weak_concepts = [
+                item["concept"]
+                for item in concept_results
+                if item["percentage"] < 70
+            ]
+
+            if overall_score >= 80:
+                status = "Strong"
+                message = (
+                    "You have a good understanding of the assessed concepts."
+                )
+            elif overall_score >= 50:
+                status = "Developing"
+                message = (
+                    "You are making progress. Practise the concepts "
+                    "with lower scores."
+                )
+            else:
+                status = "Needs Support"
+                message = (
+                    "Review the fundamentals and use the recommended "
+                    "practice plan."
+                )
+
+            # Ensure the assessment response table has the required columns.
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS assessment_responses (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    attempt_id INTEGER,
+                    question_id INTEGER,
+                    answer TEXT,
+                    is_correct INTEGER,
+                    awarded_score REAL DEFAULT 0,
+                    feedback TEXT
+                )
+            """)
+
+            existing_columns = {
+                row["name"]
+                for row in connection.execute(
+                    "PRAGMA table_info(assessment_responses)"
+                ).fetchall()
+            }
+
+            required_columns = {
+                "attempt_id": "INTEGER",
+                "question_id": "INTEGER",
+                "answer": "TEXT",
+                "is_correct": "INTEGER",
+                "awarded_score": "REAL DEFAULT 0",
+                "feedback": "TEXT"
+            }
+
+            for column, definition in required_columns.items():
+                if column not in existing_columns:
+                    connection.execute(
+                        f"ALTER TABLE assessment_responses "
+                        f"ADD COLUMN {column} {definition}"
+                    )
+
+            # Save the assessment attempt.
+            cursor = connection.execute(
+                """
+                INSERT INTO assessment_attempts
+                (student_name, user_id, topic, score, total_questions)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    student_name,
+                    user_id,
+                    topic,
+                    overall_score,
+                    len(detailed)
+                )
+            )
+
+            attempt_id = cursor.lastrowid
+
+            # Save each answer.
+            for item in detailed:
+
+                connection.execute(
+                    """
+                    INSERT INTO assessment_responses
+                    (attempt_id, question_id, answer,
+                     is_correct, awarded_score, feedback)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        attempt_id,
+                        item["question_id"],
+                        item["answer"],
+                        (
+                            None
+                            if item["question_type"] == "Descriptive"
+                            else int(item["is_correct"])
+                        ),
+                        item["score"],
+                        item["feedback"]
+                    )
+                )
+
+        # Generate a recommendation after saving the assessment.
+        try:
+            recommendation = create_learning_recommendation(
+                topic,
+                weak_concepts or [topic],
+                overall_score
+            )
+        except Exception:
+            app.logger.exception(
+                "Learning recommendation generation failed"
+            )
+
+            recommendation = {
+                "title": f"Your {topic} improvement plan",
+                "summary": f"Your latest score is {overall_score}%.",
+                "steps": [
+                    {
+                        "heading": "Review the concepts",
+                        "detail": f"Revise the important concepts in {topic}."
+                    },
+                    {
+                        "heading": "Practise",
+                        "detail": "Answer more practice questions."
+                    },
+                    {
+                        "heading": "Try again",
+                        "detail": "Take another assessment to check your progress."
+                    }
+                ],
+                "encouragement": "Keep practising. You are making progress."
+            }
+
+        return jsonify({
+            "attempt_id": attempt_id,
+            "topic": topic,
+            "score": overall_score,
+            "mcq_score": mcq_score,
+            "status": status,
+            "message": message,
+            "concept_results": concept_results,
+            "weak_concepts": weak_concepts,
+            "details": detailed,
+            "recommendation": recommendation,
+            "ai_enabled": ai_enabled()
+        }), 200
+
+    except Exception as error:
+        app.logger.exception("Assessment analysis failed")
+
+        return jsonify({
+            "error": "Unable to complete assessment analysis.",
+            "details": str(error)
+        }), 500
+
 
 @app.get("/api/progress")
 @login_required
