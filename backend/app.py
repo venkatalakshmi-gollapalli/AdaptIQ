@@ -269,14 +269,22 @@ def analyze():
                         "evaluation_mode": "rule-based"
                     }
 
+                
                 else:
+                    # Reuse the evaluation already completed by /api/evaluate.
+                    result = {
+                        "score": item.get("score", 0),
+                        "is_correct": item.get("is_correct", False),
+                        "feedback": item.get(
+                            "feedback", "Your answer has been evaluated."
+                        ),
+                        "missing_points": [],
+                        "improvement_tip": (
+                            "Review the reference answer and practise this concept."
+                        ),
+                        "evaluation_mode": "previous evaluation"
+                    }
 
-                    result = evaluate_descriptive(
-                        question["question"],
-                        question["sample_answer"] or "",
-                        answer,
-                        question["topic"]
-                    )
 
                 score = max(
                     0,
